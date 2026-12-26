@@ -1,0 +1,29 @@
+# Perfil PRODUCCIÓN (SPRING_PROFILES_ACTIVE=prod)
+#
+# Aquí no hay ningún valor por defecto para secretos: todo sale de variables de
+# entorno (la plataforma de despliegue las define como secretos). Si falta alguna, el servicio no
+# arranca — es lo correcto, porque un default en producción es un secreto
+# escrito en el repositorio.
+
+internal-secret: ${INTERNAL_SECRET}
+
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${JWT_ISSUER_URI}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI}
+          audience: ${JWT_AUDIENCE}
+  r2dbc:
+    url: ${SPRING_R2DBC_URL}
+    username: ${SPRING_R2DBC_USERNAME}
+    password: ${SPRING_R2DBC_PASSWORD}
+
+jwt:
+  mobile-secret: ${JWT_MOBILE_SECRET}
+
+logging:
+  level:
+    root: ${LOG_ROOT_LEVEL:INFO}
+    pe.edu.vallegrande.vgmsnotifications: ${LOG_NOTIFICATIONS_LEVEL:INFO}

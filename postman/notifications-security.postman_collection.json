@@ -1,0 +1,983 @@
+{
+  "info": {
+    "_postman_id": "a5d38d82-25f8-5d96-8c5c-a8952e5ba813",
+    "name": "Notifications - Seguridad (recuperación)",
+    "description": "Demuestra la securización de vg-ms-notifications: login con Keycloak, endpoints por rol, acceso solo a recursos propios y logout. Ejecutar en orden con Run collection. Cada petición también se puede ejecutar sola: el script de la colección renueva el token, obtiene los ids y prepara la sesión cuando hace falta (lo anota en la consola).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "00 - Login (Autenticación con Keycloak)",
+      "description": "Autenticación: el usuario se identifica en Keycloak y recibe un JWT firmado. El backend nunca ve la contraseña.",
+      "item": [
+        {
+          "name": "Login DIRECTOR (Keycloak)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "url": "{{tokenUrl}}",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "scope",
+                  "value": "openid",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{directorUser}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{directorPassword}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "description": "Inicia sesión con la cuenta DIRECTOR. Guarda access_token y refresh_token en variables de la colección."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Keycloak entrega un access_token Bearer\", () => {",
+                  "  pm.expect(body.access_token).to.be.a(\"string\");",
+                  "  pm.expect(body.token_type).to.eql(\"Bearer\");",
+                  "});",
+                  "pm.collectionVariables.set(\"directorToken\", body.access_token);",
+                  "pm.collectionVariables.set(\"directorRefresh\", body.refresh_token);",
+                  "pm.collectionVariables.set(\"directorSession\", \"activa\");",
+                  "// Mostrar el contenido del JWT (solo lectura, no se valida aquí)",
+                  "const payload = JSON.parse(CryptoJS.enc.Base64.parse(body.access_token.split(\".\")[1].replace(/-/g, \"+\").replace(/_/g, \"/\")).toString(CryptoJS.enc.Utf8));",
+                  "const roles = (payload.realm_access && payload.realm_access.roles || []).filter(r => r === r.toUpperCase());",
+                  "console.log(\"DIRECTOR -> roles:\", roles, \"| iss:\", payload.iss, \"| aud:\", payload.aud, \"| expira en\", payload.exp - Math.floor(Date.now()/1000), \"s\");",
+                  "pm.test(\"El token trae roles, emisor y vencimiento\", () => {",
+                  "  pm.expect(payload.exp).to.be.a(\"number\");",
+                  "  pm.expect(payload.iss).to.be.a(\"string\");",
+                  "});",
+                  "pm.test(\"La respuesta no devuelve la contraseña\", () => pm.expect(pm.response.text()).to.not.include(pm.variables.get(\"directorPassword\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login DOCENTE (Keycloak)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "url": "{{tokenUrl}}",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "scope",
+                  "value": "openid",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{teacherUser}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{teacherPassword}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "description": "Inicia sesión con la cuenta DOCENTE. Guarda access_token y refresh_token en variables de la colección."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Keycloak entrega un access_token Bearer\", () => {",
+                  "  pm.expect(body.access_token).to.be.a(\"string\");",
+                  "  pm.expect(body.token_type).to.eql(\"Bearer\");",
+                  "});",
+                  "pm.collectionVariables.set(\"teacherToken\", body.access_token);",
+                  "pm.collectionVariables.set(\"teacherRefresh\", body.refresh_token);",
+                  "pm.collectionVariables.set(\"teacherSession\", \"activa\");",
+                  "// Mostrar el contenido del JWT (solo lectura, no se valida aquí)",
+                  "const payload = JSON.parse(CryptoJS.enc.Base64.parse(body.access_token.split(\".\")[1].replace(/-/g, \"+\").replace(/_/g, \"/\")).toString(CryptoJS.enc.Utf8));",
+                  "const roles = (payload.realm_access && payload.realm_access.roles || []).filter(r => r === r.toUpperCase());",
+                  "console.log(\"DOCENTE -> roles:\", roles, \"| iss:\", payload.iss, \"| aud:\", payload.aud, \"| expira en\", payload.exp - Math.floor(Date.now()/1000), \"s\");",
+                  "pm.test(\"El token trae roles, emisor y vencimiento\", () => {",
+                  "  pm.expect(payload.exp).to.be.a(\"number\");",
+                  "  pm.expect(payload.iss).to.be.a(\"string\");",
+                  "});",
+                  "pm.test(\"La respuesta no devuelve la contraseña\", () => pm.expect(pm.response.text()).to.not.include(pm.variables.get(\"teacherPassword\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login con contraseña incorrecta -> 400/401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "url": "{{tokenUrl}}",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "usuario-inexistente-demo@edunova.com",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "clave-incorrecta-demo",
+                  "type": "text"
+                }
+              ]
+            },
+            "description": "Una credencial falsa no obtiene token. Usa un correo que no existe para no bloquear ninguna cuenta real por intentos fallidos."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400 o 401\", () => pm.expect(pm.response.code).to.be.oneOf([400, 401]));",
+                  "pm.test(\"Keycloak rechaza la credencial\", () => pm.expect(pm.response.json().error).to.eql(\"invalid_grant\"));",
+                  "pm.test(\"No entrega token\", () => pm.expect(pm.response.json().access_token).to.be.undefined);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 - Endpoints protegidos (sin token o token falso)",
+      "description": "API2 Broken Authentication: sin un JWT válido (firma, emisor, audiencia, vencimiento) no se entra.",
+      "item": [
+        {
+          "name": "Sin token -> 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/notifications/history",
+            "description": "Llamada sin cabecera Authorization."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Token basura -> 401",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{junkToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/notifications/history",
+            "description": "Texto que no es un JWT."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Texto cualquiera que NO es un JWT (sin cabecera, payload ni firma).",
+                  "pm.collectionVariables.set(\"junkToken\", \"esto-no-es-un-jwt\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Token del docente alterado a DIRECTOR -> 401",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tamperedToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/notifications/history",
+            "description": "INTEGRIDAD: se cambia el rol dentro del JWT. La firma ya no coincide y el servidor lo rechaza."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Toma el token REAL del docente y cambia su rol a DIRECTOR sin volver a firmarlo.",
+                  "const b64url = s => s.replace(/-/g, \"+\").replace(/_/g, \"/\");",
+                  "const enc = obj => CryptoJS.enc.Base64.stringify(CryptoJS.enc.Utf8.parse(JSON.stringify(obj))).replace(/\\+/g, \"-\").replace(/\\//g, \"_\").replace(/=+$/, \"\");",
+                  "const [h, p, s] = pm.collectionVariables.get(\"teacherToken\").split(\".\");",
+                  "const payload = JSON.parse(CryptoJS.enc.Base64.parse(b64url(p)).toString(CryptoJS.enc.Utf8));",
+                  "payload.realm_access = { roles: [\"DIRECTOR\"] };",
+                  "pm.collectionVariables.set(\"tamperedToken\", [h, enc(payload), s].join(\".\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Token sin firma (alg none) -> 401",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{noneToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/notifications/history",
+            "description": "Un token sin firma no es aceptado."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Token sin firma (alg: none) que dice ser DIRECTOR.",
+                  "const enc = obj => CryptoJS.enc.Base64.stringify(CryptoJS.enc.Utf8.parse(JSON.stringify(obj))).replace(/\\+/g, \"-\").replace(/\\//g, \"_\").replace(/=+$/, \"\");",
+                  "const now = Math.floor(Date.now() / 1000);",
+                  "const fake = { sub: \"00000000-0000-4000-8000-000000000000\", exp: now + 600, realm_access: { roles: [\"DIRECTOR\"] } };",
+                  "pm.collectionVariables.set(\"noneToken\", enc({ alg: \"none\", typ: \"JWT\" }) + \".\" + enc(fake) + \".\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Seguridad de endpoints por rol",
+      "description": "API5 BFLA: cada endpoint exige un rol (SecurityConfig). Lo que no está listado se niega con denyAll().",
+      "item": [
+        {
+          "name": "DIRECTOR consulta historial global -> 200",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{directorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/notifications/history",
+            "description": "Rol permitido: ADMIN, DIRECTOR, COORDINATOR, SECRETARY, DEVELOPER."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DOCENTE consulta historial global -> 403",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{teacherToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/notifications/history",
+            "description": "El docente está autenticado pero no tiene el rol."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 403\", () => pm.response.to.have.status(403));",
+                  "",
+                  "pm.test(\"No devuelve la lista protegida\", () => pm.expect(pm.response.text().trim().startsWith(\"[\")).to.be.false);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DIRECTOR ve solicitudes de acceso de padres -> 200",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{directorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/notifications/access-requests",
+            "description": "Solo ADMIN o DIRECTOR aprueban el acceso móvil de los padres."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DOCENTE ve solicitudes de acceso -> 403",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{teacherToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/notifications/access-requests",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DOCENTE ve panel (dashboard) -> 403",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{teacherToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/notifications/dashboard",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DOCENTE publica evento de sistema -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{teacherToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/notifications/events",
+            "description": "Solo la cuenta de servicio interna puede publicar eventos.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"DEMO\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Control de acceso por recurso (solo mis datos)",
+      "description": "API1 BOLA: el id de la URL debe ser el del usuario autenticado (SelfServiceIdentity.verifiedUser). Ni el DIRECTOR lee la bandeja de otro.",
+      "item": [
+        {
+          "name": "DIRECTOR: mi perfil (obtiene mi id)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{directorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/notifications/conversations/profile",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const me = pm.response.json().data.participants[0]; // el backend responde { success, data }",
+                  "pm.test(\"El perfil devuelve mi id institucional\", () => pm.expect(me.id).to.match(/^[0-9a-f-]{36}$/));",
+                  "pm.collectionVariables.set(\"directorId\", me.id);",
+                  "console.log(\"DIRECTOR ->\", me.fullName, me.role, me.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DOCENTE: mi perfil (obtiene mi id)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{teacherToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/notifications/conversations/profile",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const me = pm.response.json().data.participants[0]; // el backend responde { success, data }",
+                  "pm.test(\"El perfil devuelve mi id institucional\", () => pm.expect(me.id).to.match(/^[0-9a-f-]{36}$/));",
+                  "pm.collectionVariables.set(\"teacherId\", me.id);",
+                  "console.log(\"DOCENTE ->\", me.fullName, me.role, me.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DOCENTE lee SU bandeja -> 200",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{teacherToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/notifications/inbox/users/{{teacherId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Devuelve una lista\", () => pm.expect(pm.response.json().data).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DOCENTE cuenta SUS no leídas -> 200",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{teacherToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/notifications/inbox/users/{{teacherId}}/count",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DOCENTE lee bandeja del DIRECTOR -> 403",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{teacherToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/notifications/inbox/users/{{directorId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 403\", () => pm.response.to.have.status(403));",
+                  "const err = pm.response.json();",
+                  "pm.test(\"Respuesta de error sin datos de la bandeja\", () => { pm.expect(err.success).to.eql(false); pm.expect(err.data).to.be.undefined; });",
+                  "pm.test(\"Mensaje genérico: no revela detalles internos\", () => pm.expect(err.error.message).to.eql(\"No tiene permisos para realizar esta operación\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DIRECTOR lee bandeja del DOCENTE -> 403",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{directorToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/notifications/inbox/users/{{teacherId}}",
+            "description": "Aunque sea DIRECTOR, la bandeja es personal: confidencialidad."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DOCENTE usa un id inventado -> 403",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{teacherToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/notifications/inbox/users/11111111-2222-4333-8444-555555555555",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 - Logout (cerrar sesión)",
+      "description": "Cerrar sesión revoca la sesión en Keycloak: el refresh_token ya no sirve para pedir otro token.",
+      "item": [
+        {
+          "name": "Logout DOCENTE -> 204",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "url": "{{logoutUrl}}",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "refresh_token",
+                  "value": "{{teacherRefresh}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "description": "Keycloak cierra la sesión del docente."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 204\", () => pm.response.to.have.status(204));",
+                  "if (pm.response.code === 204) pm.collectionVariables.set(\"teacherSession\", \"cerrada\");"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reusar refresh_token después del logout -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "url": "{{tokenUrl}}",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "refresh_token",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "refresh_token",
+                  "value": "{{teacherRefresh}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "description": "Ya no se puede renovar el token: hay que volver a iniciar sesión."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Sesión cerrada: invalid_grant\", () => pm.expect(pm.response.json().error).to.eql(\"invalid_grant\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout DIRECTOR -> 204",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "url": "{{logoutUrl}}",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "refresh_token",
+                  "value": "{{directorRefresh}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 204\", () => pm.response.to.have.status(204));",
+                  "if (pm.response.code === 204) pm.collectionVariables.set(\"directorSession\", \"cerrada\");"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "directorToken",
+      "value": ""
+    },
+    {
+      "key": "directorRefresh",
+      "value": ""
+    },
+    {
+      "key": "teacherToken",
+      "value": ""
+    },
+    {
+      "key": "teacherRefresh",
+      "value": ""
+    },
+    {
+      "key": "directorId",
+      "value": ""
+    },
+    {
+      "key": "teacherId",
+      "value": ""
+    },
+    {
+      "key": "tamperedToken",
+      "value": ""
+    },
+    {
+      "key": "noneToken",
+      "value": ""
+    },
+    {
+      "key": "junkToken",
+      "value": ""
+    },
+    {
+      "key": "directorSession",
+      "value": ""
+    },
+    {
+      "key": "teacherSession",
+      "value": ""
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Prepara cada petición para que se pueda ejecutar SOLA y en cualquier orden.",
+          "// - Si falta un token, está por vencer o la sesión se cerró, vuelve a iniciar sesión en Keycloak.",
+          "// - Si falta el id de un usuario, lo obtiene de /conversations/profile.",
+          "// - Deja la sesión en el estado que necesitan las pruebas de logout.",
+          "// Las peticiones de login y las de ataque (sin token, basura, alg none) no se tocan.",
+          "const v = k => pm.variables.get(k);",
+          "const col = pm.collectionVariables;",
+          "const peticion = JSON.stringify(pm.request.toJSON());",
+          "const usa = nombreVar => peticion.includes('{{' + nombreVar + '}}');",
+          "const nombre = pm.info.requestName;",
+          "",
+          "const cuentas = {",
+          "  director: { user: 'directorUser', pass: 'directorPassword', token: 'directorToken', refresh: 'directorRefresh', id: 'directorId', estado: 'directorSession' },",
+          "  teacher: { user: 'teacherUser', pass: 'teacherPassword', token: 'teacherToken', refresh: 'teacherRefresh', id: 'teacherId', estado: 'teacherSession' }",
+          "};",
+          "",
+          "const porVencer = jwt => {",
+          "  try {",
+          "    const p = JSON.parse(CryptoJS.enc.Base64.parse(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')).toString(CryptoJS.enc.Utf8));",
+          "    return p.exp - Math.floor(Date.now() / 1000) < 60;",
+          "  } catch (e) { return true; }",
+          "};",
+          "const formulario = campos => ({ mode: 'urlencoded', urlencoded: Object.keys(campos).map(k => ({ key: k, value: campos[k] })) });",
+          "const cabecera = { 'Content-Type': 'application/x-www-form-urlencoded' };",
+          "",
+          "function login(c, next) {",
+          "  pm.sendRequest({ url: v('tokenUrl'), method: 'POST', header: cabecera,",
+          "    body: formulario({ grant_type: 'password', client_id: v('clientId'), scope: 'openid', username: v(c.user), password: v(c.pass) }) },",
+          "  (err, res) => {",
+          "    if (err || res.code !== 200) { console.warn('No se pudo iniciar sesión con ' + v(c.user) + ': revisa la contraseña en el entorno'); return next(); }",
+          "    const b = res.json();",
+          "    col.set(c.token, b.access_token); col.set(c.refresh, b.refresh_token); col.set(c.estado, 'activa');",
+          "    console.log('Sesión iniciada automáticamente: ' + v(c.user));",
+          "    next();",
+          "  });",
+          "}",
+          "function logout(c, next) {",
+          "  pm.sendRequest({ url: v('logoutUrl'), method: 'POST', header: cabecera,",
+          "    body: formulario({ client_id: v('clientId'), refresh_token: col.get(c.refresh) }) },",
+          "  () => { col.set(c.estado, 'cerrada'); console.log('Sesión cerrada para preparar la prueba: ' + v(c.user)); next(); });",
+          "}",
+          "function tokenVigente(c, next) {",
+          "  const t = col.get(c.token);",
+          "  if (!t || porVencer(t) || col.get(c.estado) === 'cerrada') return login(c, next);",
+          "  next();",
+          "}",
+          "function sesionActiva(c, next) {",
+          "  const r = col.get(c.refresh);",
+          "  if (!r || porVencer(r) || col.get(c.estado) === 'cerrada') return login(c, next);",
+          "  next();",
+          "}",
+          "function sesionCerrada(c, next) {",
+          "  const r = col.get(c.refresh);",
+          "  if (!r || porVencer(r)) return login(c, () => logout(c, next));",
+          "  if (col.get(c.estado) !== 'cerrada') return logout(c, next);",
+          "  next();",
+          "}",
+          "function idConocido(c, next) {",
+          "  if (col.get(c.id)) return next();",
+          "  tokenVigente(c, () => pm.sendRequest({ url: v('baseUrl') + '/api/v1/notifications/conversations/profile', method: 'GET',",
+          "    header: { Authorization: 'Bearer ' + col.get(c.token) } },",
+          "  (err, res) => {",
+          "    try { col.set(c.id, res.json().data.participants[0].id); console.log('Id obtenido automáticamente: ' + v(c.user)); }",
+          "    catch (e) { console.warn('No se pudo obtener el id de ' + v(c.user)); }",
+          "    next();",
+          "  }));",
+          "}",
+          "",
+          "const pasos = [];",
+          "if (nombre.startsWith('Logout DOCENTE')) pasos.push(n => sesionActiva(cuentas.teacher, n));",
+          "else if (nombre.startsWith('Logout DIRECTOR')) pasos.push(n => sesionActiva(cuentas.director, n));",
+          "else if (nombre.startsWith('Reusar refresh_token')) pasos.push(n => sesionCerrada(cuentas.teacher, n));",
+          "else {",
+          "  if (usa('directorId')) pasos.push(n => idConocido(cuentas.director, n));",
+          "  if (usa('teacherId')) pasos.push(n => idConocido(cuentas.teacher, n));",
+          "  if (usa('directorToken')) pasos.push(n => tokenVigente(cuentas.director, n));",
+          "  if (usa('teacherToken') || usa('tamperedToken')) pasos.push(n => tokenVigente(cuentas.teacher, n));",
+          "}",
+          "(function siguiente(i) { if (i < pasos.length) pasos[i](() => siguiente(i + 1)); })(0);"
+        ]
+      }
+    }
+  ]
+}

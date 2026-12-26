@@ -1,0 +1,43 @@
+# Perfil de pruebas: solo valores de prueba, ninguno real.
+#
+# Sin este fichero el perfil "test" heredaba jwt.mobile-secret vacio de
+# application.yml y MobileAccessService fallaba al construir con
+# "Empty key", asi que las pruebas de integracion no arrancaban ni con base de
+# datos disponible.
+spring:
+  r2dbc:
+    url: ${IT_R2DBC_URL:r2dbc:postgresql://localhost:5432/notifications_test}
+    username: ${IT_R2DBC_USERNAME:test}
+    password: ${IT_R2DBC_PASSWORD:test}
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:database/schema.sql
+      separator: "^^^ END OF SCRIPT ^^^"
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://localhost:1/invalid-jwks
+
+jwt:
+  mobile-secret: clave-de-pruebas-no-es-secreta-32-bytes-min # gitleaks:allow -- public test fixture, not used in production
+
+mobile:
+  auth:
+    access-token-exp-ms: 3600000
+    refresh-token-exp-hours: 720
+    access-exp-minutes: 5
+
+internal-secret: local-trust
+
+notifications:
+  scheduling:
+    enabled: false
+
+logging:
+  level:
+    pe.edu.vallegrande.vgmsnotifications: DEBUG
+
+# Public fixture for the offline test context.
+ACADEMIC_NOTIFICATIONS_CONTEXT_SECRET: ${TEST_ACADEMIC_CREDENTIAL:public-offline-integration-test-fixture}

@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1100 640" width="1100" height="640" role="img" aria-label="Arquitectura hexagonal animada de vg-ms-notifications">
+  <title>Arquitectura hexagonal de vg-ms-notifications</title>
+
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#94A3B8"/>
+    </marker>
+    <linearGradient id="gIn" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4F46E5"/><stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <path id="dep1" d="M 550 226 L 550 268"/>
+    <path id="dep2" d="M 550 388 L 550 430"/>
+  </defs>
+
+  <style>
+    text { font-family: "Segoe UI", Helvetica, Arial, sans-serif; }
+    .dep { stroke-dasharray: 6 8; animation: dash 1.2s linear infinite; }
+    @keyframes dash { to { stroke-dashoffset: -28; } }
+    .box { animation: breathe 4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+    @keyframes breathe { 0%,100% { opacity: .82; } 50% { opacity: 1; } }
+    .layer1 { animation-delay: 0s; }
+    .layer2 { animation-delay: .5s; }
+    .layer3 { animation-delay: 1s; }
+    .cap { font-size: 12.5px; fill: #94A3B8; letter-spacing: 1px; font-weight: 600; }
+    .nm { font-size: 13.5px; font-weight: 600; fill: #0F172A; }
+    .ds { font-size: 11.5px; fill: #475569; }
+  </style>
+
+  <rect width="1100" height="640" fill="#FFFFFF"/>
+  <text x="550" y="42" text-anchor="middle" font-size="21" font-weight="600" fill="#0F172A">Arquitectura hexagonal</text>
+  <text x="550" y="66" text-anchor="middle" font-size="13" fill="#64748B">Las dependencias apuntan hacia adentro: infrastructure conoce application, application conoce domain, y al revés nunca</text>
+
+  <!-- capa infrastructure -->
+  <text class="cap" x="40" y="104">INFRASTRUCTURE</text>
+  <rect class="box layer1" x="40" y="116" width="740" height="110" rx="12" fill="#EFF6FF" stroke="#93C5FD"/>
+  <g>
+    <rect x="62" y="138" width="164" height="66" rx="8" fill="#FFFFFF" stroke="#BFDBFE"/>
+    <text class="nm" x="76" y="162">adapter/in/rest</text>
+    <text class="ds" x="76" y="180">controllers · DTO</text>
+    <text class="ds" x="76" y="196">de transporte</text>
+
+    <rect x="238" y="138" width="164" height="66" rx="8" fill="#FFFFFF" stroke="#BFDBFE"/>
+    <text class="nm" x="252" y="162">web · security</text>
+    <text class="ds" x="252" y="180">filtros de tenant</text>
+    <text class="ds" x="252" y="196">y de confianza</text>
+
+    <rect x="414" y="138" width="164" height="66" rx="8" fill="#FFFFFF" stroke="#BFDBFE"/>
+    <text class="nm" x="428" y="162">postgres</text>
+    <text class="ds" x="428" y="180">entidades ·</text>
+    <text class="ds" x="428" y="196">repositorios</text>
+
+    <rect x="590" y="138" width="168" height="66" rx="8" fill="#FFFFFF" stroke="#BFDBFE"/>
+    <text class="nm" x="604" y="162">adapter/out/http</text>
+    <text class="ds" x="604" y="180">user · enrollment</text>
+    <text class="ds" x="604" y="196">attendance · fcm</text>
+  </g>
+
+  <path class="dep" d="M 550 226 L 550 268" stroke="#94A3B8" stroke-width="1.8" fill="none" marker-end="url(#a)"/>
+  <g fill="#4F46E5">
+    <circle cx="550" cy="226" r="4"><animateMotion dur="1.6s" repeatCount="indefinite" begin="0s"><mpath xlink:href="#dep1" href="#dep1"/></animateMotion></circle>
+    <circle cx="550" cy="226" r="4"><animateMotion dur="1.6s" repeatCount="indefinite" begin="0.8s"><mpath xlink:href="#dep1" href="#dep1"/></animateMotion></circle>
+  </g>
+
+  <!-- capa application -->
+  <text class="cap" x="40" y="288">APPLICATION</text>
+  <rect class="box layer2" x="40" y="300" width="740" height="88" rx="12" fill="#EEF2FF" stroke="#A5B4FC"/>
+  <g>
+    <rect x="62" y="318" width="164" height="52" rx="8" fill="#FFFFFF" stroke="#C7D2FE"/>
+    <text class="nm" x="76" y="340">usecase</text>
+    <text class="ds" x="76" y="358">*UseCaseImpl</text>
+
+    <rect x="238" y="318" width="164" height="52" rx="8" fill="#FFFFFF" stroke="#C7D2FE"/>
+    <text class="nm" x="252" y="340">dto input/output</text>
+    <text class="ds" x="252" y="358">lo que entra y sale</text>
+
+    <rect x="414" y="318" width="164" height="52" rx="8" fill="#FFFFFF" stroke="#C7D2FE"/>
+    <text class="nm" x="428" y="340">port in / out</text>
+    <text class="ds" x="428" y="358">contratos</text>
+
+    <rect x="590" y="318" width="168" height="52" rx="8" fill="#FFFFFF" stroke="#C7D2FE"/>
+    <text class="nm" x="604" y="340">dto · mapper</text>
+    <text class="ds" x="604" y="358">Entrega de notificaciones</text>
+  </g>
+
+  <path class="dep" d="M 550 388 L 550 430" stroke="#94A3B8" stroke-width="1.8" fill="none" marker-end="url(#a)"/>
+  <g fill="#4F46E5">
+    <circle cx="550" cy="388" r="4"><animateMotion dur="1.6s" repeatCount="indefinite" begin="0.4s"><mpath xlink:href="#dep2" href="#dep2"/></animateMotion></circle>
+    <circle cx="550" cy="388" r="4"><animateMotion dur="1.6s" repeatCount="indefinite" begin="1.2s"><mpath xlink:href="#dep2" href="#dep2"/></animateMotion></circle>
+  </g>
+
+  <!-- capa domain -->
+  <text class="cap" x="40" y="450">DOMAIN</text>
+  <rect class="box layer3" x="40" y="462" width="740" height="88" rx="12" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <g>
+    <rect x="62" y="480" width="222" height="52" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text class="nm" x="76" y="502">model</text>
+    <text class="ds" x="76" y="520">entidad de negocio pura, sin Spring</text>
+
+    <rect x="296" y="480" width="222" height="52" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text class="nm" x="310" y="502">valueobject</text>
+    <text class="ds" x="310" y="520">TenantId</text>
+
+    <rect x="530" y="480" width="228" height="52" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+    <text class="nm" x="544" y="502">exception</text>
+    <text class="ds" x="544" y="520">BusinessException y las suyas</text>
+  </g>
+
+  <!-- mundo externo -->
+  <g>
+    <rect x="812" y="116" width="248" height="80" rx="10" fill="#ECFDF5" stroke="#6EE7B7"/>
+    <text class="nm" x="936" y="146" text-anchor="middle" fill="#065F46">PostgreSQL</text>
+    <text class="ds" x="936" y="166" text-anchor="middle">12 tablas · R2DBC</text>
+    <text class="ds" x="936" y="182" text-anchor="middle">solo infrastructure escribe</text>
+
+    <rect x="812" y="216" width="248" height="80" rx="10" fill="#FFFBEB" stroke="#FCD34D"/>
+    <text class="nm" x="936" y="246" text-anchor="middle" fill="#92400E">FCM HTTP v1</text>
+    <text class="ds" x="936" y="266" text-anchor="middle">cola con reintentos</text>
+    <text class="ds" x="936" y="282" text-anchor="middle">y límite de intentos</text>
+
+    <rect x="812" y="316" width="248" height="98" rx="10" fill="#F1F5F9" stroke="#94A3B8"/>
+    <text class="nm" x="936" y="346" text-anchor="middle" fill="#334155">Otros servicios</text>
+    <text class="ds" x="936" y="366" text-anchor="middle">user 5082</text>
+    <text class="ds" x="936" y="382" text-anchor="middle">enrollment 5087</text>
+    <text class="ds" x="936" y="398" text-anchor="middle">attendance 5085</text>
+  </g>
+
+  <g stroke="#94A3B8" stroke-width="1.5" fill="none" stroke-dasharray="5 7">
+    <path d="M 780 156 L 812 156" class="dep"/>
+    <path d="M 780 256 L 812 256" class="dep"/>
+    <path d="M 780 366 L 812 366" class="dep"/>
+  </g>
+
+  <rect x="40" y="574" width="1020" height="46" rx="10" fill="#F8FAFC" stroke="#E2E8F0"/>
+  <text x="550" y="593" text-anchor="middle" font-size="12.5" font-weight="600" fill="#334155">ArchitectureTest verifica nueve reglas en cada compilación</text>
+  <text x="550" y="611" text-anchor="middle" font-size="11.5" fill="#64748B">dominio sin Spring · dominio aislado · application sin infrastructure · entidades solo en postgres · adaptadores en infrastructure · usecases en su paquete · nada bajo com.vg · sin interfaces con prefijo I · sin ciclos</text>
+</svg>

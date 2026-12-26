@@ -1,0 +1,38 @@
+package pe.edu.vallegrande.vgmsacademic.infrastructure.adapter.in.rest.controller;
+
+import pe.edu.vallegrande.vgmsacademic.infrastructure.adapter.in.rest.mapper.AcademicResponseMapper;
+import java.util.UUID;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ServerWebExchange;
+import pe.edu.vallegrande.vgmsacademic.domain.port.in.AcademicYearUseCase;
+import pe.edu.vallegrande.vgmsacademic.domain.port.in.GradeUseCase;
+import pe.edu.vallegrande.vgmsacademic.domain.port.in.SectionUseCase;
+import pe.edu.vallegrande.vgmsacademic.infrastructure.adapter.in.rest.dto.response.AcademicContextResponse;
+import pe.edu.vallegrande.vgmsacademic.infrastructure.security.AcademicContextAuthentication;
+import reactor.core.publisher.Mono;
+
+@RestController
+@io.swagger.v3.oas.annotations.Hidden
+public class AcademicContextRest {
+    private final AcademicYearUseCase years;
+    private final GradeUseCase grades;
+    private final SectionUseCase sections;
+    private final AcademicContextAuthentication authentication;
+
+    public AcademicContextRest(AcademicYearUseCase years, GradeUseCase grades, SectionUseCase sections,
+            AcademicContextAuthentication authentication) {
+        this.years = years;
+        this.grades = grades;
+        this.sections = sections;
+        this.authentication = authentication;
+    }
+
+    @GetMapping("/internal/academic/context")
+    public Mono<AcademicContextResponse> context(ServerWebExchange exchange) {
+        UUID tenantId = authentication.requireSignedTenant(exchange.getRequest());
+        return Mono.zip(years.findAll(tenantId).map(AcademicResponseMapper::toResponse).collectList(),
+                grades.findAll(tenantId).map(AcademicResponseMapper::toResponse).collectList(),
+                sections.findAll(tenantId).map(AcademicResponseMapper::toResponse).collectList())
+                .map(data -> new AcademicContextResponse(tenantId, data.getT1(), data.getT2(), data.getT3()));
+    }
+}

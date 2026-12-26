@@ -1,0 +1,19 @@
+{
+  "repository": "https://gitlab.com/vallegrande/as241s5_prs5/vg-ms-academic",
+  "commit": "dd6c4fd23d3f92c22a9fe6e916f094fc05151988",
+  "files": [
+    {
+      "path": "src/main/java/pe/edu/vallegrande/vgmsacademic/infrastructure/security/AcademicContextAuthentication.java",
+      "digest": "8f1d4c3168fa7f9a515b90ebff4b69f73dd284f77b9d5d2d8bef716df78c6d83"
+    },
+    {
+      "path": "src/main/java/pe/edu/vallegrande/vgmsacademic/infrastructure/security/LifecycleSignature.java",
+      "digest": "a56402e522e3f255c66fa20f4628b0005c72415d518ace0a7a64fa0f64d7548c"
+    },
+    {
+      "path": "src/main/java/pe/edu/vallegrande/vgmsacademic/infrastructure/adapter/in/rest/controller/AcademicContextRest.java",
+      "digest": "aaef3356a3b8093810b9a9e3bb42b49f223bbcf0cbdf48dfc7cd01c73ea1ea7c"
+    }
+  ],
+  "digestAlgorithm": "SHA-256"
+}

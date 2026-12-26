@@ -1,0 +1,229 @@
+stages:
+  - test
+  - load
+  - build
+  - notify
+
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH'
+
+variables:
+  MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+  MAVEN_CLI_OPTS: "--batch-mode --no-transfer-progress"
+
+cache:
+  key: "maven-$CI_PROJECT_NAME"
+  paths:
+    - .m2/repository
+
+# Verificación del estándar del equipo. Es configurable y no bloquea el pipeline;
+# ArchitectureTest se ejecuta siempre dentro de unit-tests.
+standards-check:
+  stage: test
+  image: python:3.12-slim
+  cache: []
+  allow_failure: true
+  script:
+    - apt-get update -qq && apt-get install -y -qq git
+    - git clone --depth 1 "$STANDARDS_CHECKER_REPO" /tmp/standards-checker
+    - pip install -r /tmp/standards-checker/requirements.txt
+    - python /tmp/standards-checker/run.py --micro "$CI_PROJECT_DIR" --nombre "$CI_PROJECT_NAME" --rama "$CI_COMMIT_REF_NAME" --commit "$CI_COMMIT_SHORT_SHA" --out reporte-estandares
+  artifacts:
+    when: always
+    paths:
+      - reporte-estandares/
+  rules:
+    - if: '$STANDARDS_CHECKER_REPO && ($CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH)'
+
+# 1) Pruebas unitarias y de arquitectura existentes (incluye ArchitectureTest).
+# Tres pruebas representativas de NotificationService se ejecutan dentro de toda
+# la suite: envío correcto, idempotencia y rechazo de mensajes vacíos.
+unit-tests:
+  stage: test
+  image: maven:3.9.9-eclipse-temurin-21
+  services:
+    - name: postgres:16-alpine
+      alias: postgres
+  variables:
+    POSTGRES_DB: notifications_test
+    POSTGRES_USER: test
+    # Credenciales efímeras/protegidas: definir NOTIFICATIONS_TEST_DB_PASSWORD en
+    # Ajustes del proyecto como variable protegida y enmascarada; no versionar valores reales.
+    POSTGRES_PASSWORD: $NOTIFICATIONS_TEST_DB_PASSWORD
+    # Base desechable del propio job: si la variable no existe, PostgreSQL arranca igual
+    # (solo es accesible dentro de la red efímera del job, nunca desde fuera).
+    POSTGRES_HOST_AUTH_METHOD: trust
+    IT_R2DBC_URL: "r2dbc:postgresql://postgres:5432/notifications_test"
+    IT_R2DBC_USERNAME: test
+    IT_R2DBC_PASSWORD: $NOTIFICATIONS_TEST_DB_PASSWORD
+    SPRING_SQL_INIT_MODE: always
+    SPRING_SQL_INIT_SCHEMA_LOCATIONS: "classpath:database/schema.sql"
+    SPRING_SQL_INIT_SEPARATOR: "^^^ END OF SCRIPT ^^^"
+  script:
+    - java src/test/java/pe/edu/vallegrande/vgmsnotifications/infrastructure/naming/EnglishIdentifierCheck.java
+    - chmod +x ./mvnw
+    - ./mvnw $MAVEN_CLI_OPTS clean verify -Dcoverage.check.skip=false
+  artifacts:
+    when: always
+    reports:
+      junit: target/surefire-reports/*.xml
+    paths:
+      - target/surefire-reports/
+      - target/site/jacoco/
+      - target/${CI_PROJECT_NAME}-0.0.1-SNAPSHOT.jar
+    expire_in: 30 days
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
+# 2) Pruebas de carga VERDE/AMARILLO/ROJO contra Notifications y Postgres efímeros.
+jmeter-load:
+  stage: load
+  image: maven:3.9.9-eclipse-temurin-21
+  allow_failure: true
+  services:
+    - name: postgres:16-alpine
+      alias: postgres
+  variables:
+    POSTGRES_DB: notifications_ci
+    POSTGRES_USER: notifications_ci
+    # Credenciales efímeras/protegidas: definir NOTIFICATIONS_CI_DB_PASSWORD en
+    # Ajustes del proyecto como variable protegida y enmascarada; no versionar valores reales.
+    POSTGRES_PASSWORD: $NOTIFICATIONS_CI_DB_PASSWORD
+    # Base desechable del job: arranca aunque la variable no exista en GitLab.
+    POSTGRES_HOST_AUTH_METHOD: trust
+    SPRING_PROFILES_ACTIVE: dev
+    SERVER_PORT: "5088"
+    SPRING_R2DBC_URL: "r2dbc:postgresql://postgres:5432/notifications_ci"
+    SPRING_R2DBC_USERNAME: notifications_ci
+    SPRING_R2DBC_PASSWORD: $NOTIFICATIONS_CI_DB_PASSWORD
+    SPRING_SQL_INIT_SEPARATOR: "^^^ END OF SCRIPT ^^^"
+    SERVICES_USER_URL: "http://127.0.0.1:9"
+    SERVICES_ENROLLMENT_URL: "http://127.0.0.1:9"
+    SERVICES_INSTITUTION_URL: "http://127.0.0.1:9"
+    SERVICES_ATTENDANCE_URL: "http://127.0.0.1:9"
+    SERVICES_ACADEMIC_URL: "http://127.0.0.1:9"
+    NOTIFICATIONS_SCHEDULING_ENABLED: "false"
+    NOTIFICATIONS_JAVA_OPTS: "-Xms24m -Xmx64m -Xss512k -XX:MaxMetaspaceSize=80m -XX:MaxDirectMemorySize=12m -XX:ReservedCodeCacheSize=16m -XX:ActiveProcessorCount=2 -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError -Dreactor.netty.ioWorkerCount=2"
+  needs:
+    - job: unit-tests
+      artifacts: true
+  timeout: 30 minutes
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y -qq --no-install-recommends postgresql-client curl openssl
+    - curl --fail --location --silent --show-error https://archive.apache.org/dist/jmeter/binaries/apache-jmeter-5.6.3.tgz --output /tmp/apache-jmeter.tgz
+    - tar -xzf /tmp/apache-jmeter.tgz -C /opt
+  script:
+    - |
+      set -eu
+      for attempt in $(seq 1 60); do
+        if pg_isready -h postgres -p 5432 -U "$POSTGRES_USER" -d "$POSTGRES_DB"; then
+          break
+        fi
+        if [ "$attempt" -eq 60 ]; then
+          echo "PostgreSQL no inició dentro del tiempo esperado" >&2
+          exit 1
+        fi
+        sleep 2
+      done
+
+      export INTERNAL_SECRET="$(openssl rand -hex 24)"
+      export JWT_MOBILE_SECRET="$(openssl rand -hex 32)"
+      export ACADEMIC_NOTIFICATIONS_CONTEXT_SECRET="$(openssl rand -hex 32)"
+      java $NOTIFICATIONS_JAVA_OPTS -jar "target/${CI_PROJECT_NAME}-0.0.1-SNAPSHOT.jar" > app.log 2>&1 &
+      APP_PID=$!
+      trap 'kill "$APP_PID" 2>/dev/null || true' EXIT
+
+      for attempt in $(seq 1 90); do
+        # Cualquier respuesta HTTP (incluso 401, porque el endpoint está protegido) indica que ya arrancó.
+        code=$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:5088/actuator/health || true)
+        if [ "$code" != "000" ]; then
+          echo "Notifications listo (HTTP $code)"
+          break
+        fi
+        if ! kill -0 "$APP_PID" 2>/dev/null; then
+          cat app.log
+          exit 1
+        fi
+        if [ "$attempt" -eq 90 ]; then
+          cat app.log
+          echo "Notifications no estuvo listo dentro del tiempo esperado" >&2
+          exit 1
+        fi
+        sleep 2
+      done
+
+      JMETER_BIN=/opt/apache-jmeter-5.6.3/bin/jmeter \
+        OUT_DIR=jmeter-results \
+        BASE_HOST=127.0.0.1 \
+        BASE_PORT=5088 \
+        sh ci/jmeter/run-load-tests.sh
+  artifacts:
+    when: always
+    paths:
+      - jmeter-results/
+      - app.log
+    expire_in: 30 days
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
+# 4) Publica la imagen verificada con etiquetas latest y SHA, sin Docker-in-Docker.
+publish-dockerhub:
+  stage: build
+  image:
+    name: gcr.io/kaniko-project/executor:v1.23.2-debug
+    entrypoint: [""]
+  cache: []
+  needs:
+    - job: unit-tests
+      artifacts: true
+  before_script:
+    - test -n "$DOCKERHUB_IMAGE" && test -n "$DOCKERHUB_USERNAME" && test -n "$DOCKERHUB_TOKEN"
+  script:
+    - mkdir -p /kaniko/.docker
+    - echo "{\"auths\":{\"https://index.docker.io/v1/\":{\"username\":\"${DOCKERHUB_USERNAME}\",\"password\":\"${DOCKERHUB_TOKEN}\"}}}" > /kaniko/.docker/config.json
+    - >-
+      /kaniko/executor
+      --context "${CI_PROJECT_DIR}"
+      --dockerfile "${CI_PROJECT_DIR}/Dockerfile"
+      --build-arg "VCS_REF=${CI_COMMIT_SHA}"
+      --destination "${DOCKERHUB_IMAGE}:latest"
+      --destination "${DOCKERHUB_IMAGE}:${CI_COMMIT_SHORT_SHA}"
+      --destination "${DOCKERHUB_IMAGE}:${CI_COMMIT_REF_SLUG}-${CI_COMMIT_SHORT_SHA}"
+      --snapshot-mode=redo
+      --push-retry=2
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_NAME == "develop"'
+
+# 5) Notifica tanto el éxito como el fallo del pipeline.
+# SLACK_WEBHOOK_URL debe ser una variable Masked en GitLab; nunca se imprime.
+.slack-notify:
+  stage: notify
+  image: alpine:3.20
+  before_script:
+    - apk add --no-cache curl jq
+  allow_failure: true
+  script:
+    - |
+      jq -n --arg text "$SLACK_MESSAGE" '{text: $text}' > /tmp/slack-payload.json
+      curl --fail --silent --show-error -X POST -H 'Content-Type: application/json' --data @/tmp/slack-payload.json "$SLACK_WEBHOOK_URL"
+
+slack-success:
+  extends: .slack-notify
+  variables:
+    SLACK_MESSAGE: "✅ ${CI_PROJECT_NAME}: pipeline exitoso en ${CI_COMMIT_REF_NAME} (${CI_COMMIT_SHORT_SHA}) — ${CI_PIPELINE_URL}"
+  rules:
+    - if: '$SLACK_WEBHOOK_URL'
+      when: on_success
+    - when: never
+
+slack-failure:
+  extends: .slack-notify
+  variables:
+    SLACK_MESSAGE: "❌ ${CI_PROJECT_NAME}: pipeline fallido en ${CI_COMMIT_REF_NAME} (${CI_COMMIT_SHORT_SHA}) — ${CI_PIPELINE_URL}"
+  rules:
+    - if: '$SLACK_WEBHOOK_URL'
+      when: on_failure
+    - when: never

@@ -1,0 +1,56 @@
+{
+  "observed_at": "2026-11-29T05:58:25.582974+00:00",
+  "source": "PaaS console Docker > View Config / View Networks / Network Config (docker network inspect output), followed by unauthenticated public probes",
+  "container_id": "0b6197e175f7",
+  "image_revision": "ebe245c815ba26c272e55100740fba830ada7f8b",
+  "running": true,
+  "host_network_mode": "edunova-backend",
+  "host_port_bindings": {},
+  "publish_all_ports": false,
+  "network_ports": {
+    "5088/tcp": null
+  },
+  "networks": [
+    "edunova-backend"
+  ],
+  "gateway": {
+    "container_id": "f1e1da9d7974",
+    "running": true,
+    "networks": [
+      "edunova-default",
+      "edunova-backend",
+      "paas-proxy-network"
+    ],
+    "shares_backend_network": true
+  },
+  "public_probes": {
+    "anonymous_inbox": 401,
+    "anonymous_internal_introspection": 401,
+    "anonymous_root_internal_introspection": 401,
+    "anonymous_api_docs": 401,
+    "direct_tcp_5088": "connection_refused",
+    "gateway_public_health": 200
+  },
+  "limits": [
+    "This observation applies to the deployed image revision above, not to the uncommitted changes.",
+    "Internal=false allows egress (including the external PostgreSQL service); it does not publish container ports.",
+    "Public probes describe access from the current client at the recorded time; they do not replace a full host firewall or proxy configuration audit.",
+    "The public /edunova-services/actuator/health response belongs to the gateway health endpoint; it is not evidence of a direct Notifications Actuator route. The pinned Notifications gateway routes do not match /actuator/health."
+  ],
+  "image": "christopherleyva/vg-ms-notifications:develop-ebe245c8",
+  "traefik_labels": {},
+  "backend_network": {
+    "name": "edunova-backend",
+    "id": "0000000000000000000000000000000000000000000000000000000000000000",
+    "driver": "bridge",
+    "scope": "local",
+    "internal": false,
+    "attachable": false,
+    "ingress": false,
+    "observed_members": {
+      "vg-ms-notifications": "0b6197e175f7",
+      "vg-ms-gateway": "f1e1da9d7974"
+    }
+  },
+  "inspection_note": "The existing Docker network was imported into the PaaS console network inventory to enable its inspection. Its pre-existing network ID was unchanged; no Docker network, attachment, environment variable or running image was changed."
+}

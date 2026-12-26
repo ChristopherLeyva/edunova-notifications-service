@@ -1,0 +1,22 @@
+- id: notifications-service
+  uri: ${NOTIFICATIONS_SERVICE_URL:${COMMS_SERVICE_URL:http://vg-ms-notifications:5088}}
+  predicates:
+  - Path=/api/v1/notifications/**
+  filters:
+  - AddRequestHeader=X-Internal-Request, gateway
+  - name: CircuitBreaker
+    args:
+      name: notificationsCircuitBreaker
+      fallbackUri: ${FALLBACK_NOTIFICATIONS_URI:forward:/fallback/notifications}
+
+# ========== MOBILE (notifications) ==========
+- id: mobile-service
+  uri: ${NOTIFICATIONS_SERVICE_URL:${COMMS_SERVICE_URL:http://vg-ms-notifications:5088}}
+  predicates:
+  - Path=/api/v1/mobile/**
+  filters:
+  - AddRequestHeader=X-Internal-Request, gateway
+  - name: CircuitBreaker
+    args:
+      name: notificationsCircuitBreaker
+      fallbackUri: ${FALLBACK_NOTIFICATIONS_URI:forward:/fallback/notifications}

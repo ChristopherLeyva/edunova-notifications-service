@@ -1,0 +1,28 @@
+services:
+
+  vg-ms-notifications:
+    build: .
+    image: ${NOTIFICATIONS_IMAGE:-christopherleyva/vg-ms-notifications}:latest
+    pull_policy: always
+    container_name: vg-ms-notifications
+    # No host port is published. Public traffic must use the authenticated gateway.
+    ports: []
+    expose:
+      - "5088"
+    labels:
+      traefik.enable: "false"
+    env_file:
+      - .env
+    # 240 MB decimales; sin swap adicional.
+    mem_limit: 240000000
+    memswap_limit: 240000000
+    cpus: "0.50"
+    networks:
+      - vg-network
+    restart: unless-stopped
+
+networks:
+  vg-network:
+    # Private backend network shared with the gateway; not exposed through the public reverse proxy.
+    name: ${NOTIFICATIONS_NETWORK:-edunova-backend}
+    external: true

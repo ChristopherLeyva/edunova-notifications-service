@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 420" width="1100" height="420" role="img" aria-label="Acceso del celular al microservicio, animado">
+  <title>Acceso desde el celular</title>
+
+  <defs>
+    <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748B"/>
+    </marker>
+  </defs>
+
+  <style>
+    text { font-family: "Segoe UI", Helvetica, Arial, sans-serif; }
+    .paso { animation: on 6s ease-in-out infinite; animation-delay: calc(var(--i) * 1s); transform-box: fill-box; transform-origin: center; }
+    @keyframes on {
+      0%, 100% { fill: #F8FAFC; stroke: #CBD5E1; }
+      5%       { fill: #EEF2FF; stroke: #818CF8; }
+      13%      { fill: #EEF2FF; stroke: #818CF8; }
+      22%      { fill: #F8FAFC; stroke: #CBD5E1; }
+    }
+    .link { fill: none; stroke: #64748B; stroke-width: 1.8; stroke-dasharray: 6 8; animation: dash 1.2s linear infinite; }
+    @keyframes dash { to { stroke-dashoffset: -28; } }
+    .warn { animation: blink 2.4s ease-in-out infinite; }
+    @keyframes blink { 0%,100% { opacity: .65; } 50% { opacity: 1; } }
+    .nm { font-size: 13px; font-weight: 600; fill: #0F172A; }
+    .ds { font-size: 11.5px; fill: #64748B; }
+    .cap { font-size: 11px; font-weight: 600; letter-spacing: 1px; fill: #94A3B8; }
+  </style>
+
+  <rect width="1100" height="420" fill="#FFFFFF"/>
+  <text x="550" y="40" text-anchor="middle" font-size="21" font-weight="600" fill="#0F172A">Acceso desde el celular</text>
+  <text x="550" y="63" text-anchor="middle" font-size="13" fill="#64748B">Un apoderado no tiene contraseña: se verifica su identidad, un administrador aprueba y el acceso caduca</text>
+
+  <text class="cap" x="40" y="108">SOLICITUD Y APROBACIÓN</text>
+
+  <g stroke="#64748B" stroke-width="1.8" fill="none" marker-end="url(#a3)">
+    <path class="link" d="M 178 176 L 218 176"/>
+    <path class="link" d="M 368 176 L 408 176"/>
+    <path class="link" d="M 558 176 L 598 176"/>
+    <path class="link" d="M 748 176 L 788 176"/>
+    <path class="link" d="M 853 246 L 853 300"/>
+  </g>
+
+  <g>
+    <rect class="paso" style="--i:0" x="40" y="134" width="138" height="84" rx="10" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text class="nm" x="56" y="160">Verifica</text>
+    <text class="ds" x="56" y="180">DNI y teléfono</text>
+    <text class="ds" x="56" y="198">contra vg-ms-user</text>
+
+    <rect class="paso" style="--i:1" x="218" y="134" width="150" height="84" rx="10" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text class="nm" x="234" y="160">Solicitud</text>
+    <text class="ds" x="234" y="180">PENDING</text>
+    <text class="ds" x="234" y="198">vence en 5 min</text>
+
+    <rect class="paso" style="--i:2" x="408" y="134" width="150" height="84" rx="10" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text class="nm" x="424" y="160">Aprueba</text>
+    <text class="ds" x="424" y="180">un administrador</text>
+    <text class="ds" x="424" y="198">o se expira sola</text>
+
+    <rect class="paso" style="--i:3" x="598" y="134" width="150" height="84" rx="10" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text class="nm" x="614" y="160">Entra</text>
+    <text class="ds" x="614" y="180">sesión y dispositivo</text>
+    <text class="ds" x="614" y="198">creados</text>
+
+    <rect class="paso" style="--i:4" x="788" y="134" width="272" height="84" rx="10" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text class="nm" x="804" y="160">Recibe sus tokens</text>
+    <text class="ds" x="804" y="180">access 1 hora</text>
+    <text class="ds" x="804" y="198">refresh 720 horas</text>
+  </g>
+
+  <rect class="paso" style="--i:5" x="668" y="300" width="370" height="70" rx="10" fill="#F8FAFC" stroke="#CBD5E1"/>
+  <text class="nm" x="684" y="326">Cada llamada viaja con Authorization: Bearer</text>
+  <text class="ds" x="684" y="346">el refresh renueva la sesión sin volver a pedir aprobación</text>
+  <text class="ds" x="684" y="362">cerrar sesión revoca el refresh en el servidor</text>
+
+  <text class="cap" x="40" y="300">SESIÓN</text>
+
+  <g>
+    <rect class="warn" x="40" y="300" width="200" height="70" rx="10" fill="#FEF2F2" stroke="#FCA5A5"/>
+    <text class="nm" x="56" y="326" fill="#7F1D1D">Una por dispositivo</text>
+    <text class="ds" x="56" y="346" fill="#DC2626">pedir acceso otra vez</text>
+    <text class="ds" x="56" y="362" fill="#DC2626">invalida la anterior</text>
+
+    <rect class="warn" x="260" y="300" width="200" height="70" rx="10" fill="#FFFBEB" stroke="#FCD34D"/>
+    <text class="nm" x="276" y="326" fill="#92400E">Sin aprobación a tiempo</text>
+    <text class="ds" x="276" y="346" fill="#D97706">la solicitud expira</text>
+    <text class="ds" x="276" y="362" fill="#D97706">y hay que empezar de nuevo</text>
+  </g>
+</svg>

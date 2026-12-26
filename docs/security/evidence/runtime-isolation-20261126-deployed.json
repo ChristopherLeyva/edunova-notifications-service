@@ -1,0 +1,37 @@
+{
+  "observed_date": "2026-11-26",
+  "source": "PaaS console > PRS5 > Containers > View Config after targeted Notifications deployment (read-only)",
+  "container_id": "adb1f66cc198",
+  "image": "christopherleyva/vg-ms-notifications:develop-46dac760",
+  "image_revision": "46dac760a37a645578c2a242342a682c862f0171",
+  "running": true,
+  "host_network_mode": "edunova-backend",
+  "host_port_bindings": {},
+  "publish_all_ports": false,
+  "networks": [
+    "edunova-backend"
+  ],
+  "traefik_labels": {},
+  "network_ports": {
+    "5088/tcp": null
+  },
+  "gateway": {
+    "container_id": "30bc4af2c9c3",
+    "image": "edunova/vg-gateway:latest",
+    "running": true,
+    "networks": [
+      "edunova-default",
+      "edunova-backend",
+      "paas-proxy-network"
+    ],
+    "shares_backend_network": true
+  },
+  "public_probes": {
+    "gateway_health_status": 200,
+    "anonymous_inbox_status": 401,
+    "anonymous_internal_introspection_status": 401,
+    "invalid_access_request_status": 422,
+    "direct_tcp_5088": "connection_refused"
+  },
+  "scope": "Historical deployment observation; no environment, credential, IP address or personal data included."
+}

@@ -1,0 +1,18 @@
+{
+  "observed_date": "2026-11-21",
+  "source": "PaaS console > PRS5 > Compose > Containers > vg-ms-notifications > View Config (read-only)",
+  "container_id": "bf51afb8031c",
+  "image": "christopherleyva/vg-ms-notifications:develop-b4620f7f",
+  "image_revision": "b4620f7fba887f1f756ccf6743cef794507a2d4b",
+  "running": true,
+  "host_network_mode": "edunova-backend",
+  "host_port_bindings": {},
+  "publish_all_ports": false,
+  "networks": [
+    "edunova-backend"
+  ],
+  "traefik_labels": {},
+  "network_ports": {
+    "5088/tcp": null
+  }
+}

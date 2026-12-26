@@ -1,0 +1,36 @@
+# Perfil DESARROLLO local (SPRING_PROFILES_ACTIVE=dev)
+#
+# Valores relajados para trabajar en la laptop: logs verbosos, secretos de prueba
+# y servicios apuntando a los contenedores locales.
+
+spring:
+  r2dbc:
+    url: ${SPRING_R2DBC_URL:}
+    username: ${SPRING_R2DBC_USERNAME:}
+    password: ${SPRING_R2DBC_PASSWORD:}
+
+internal-secret: ${INTERNAL_SECRET:}
+
+jwt:
+  mobile-secret: ${JWT_MOBILE_SECRET}
+
+services:
+  user-url: ${SERVICES_USER_URL:http://localhost:5082}
+  enrollment-url: ${SERVICES_ENROLLMENT_URL:http://localhost:5087}
+  attendance-url: ${SERVICES_ATTENDANCE_URL:http://localhost:5085}
+
+logging:
+  level:
+    org.springframework.r2dbc: ${LOG_R2DBC_LEVEL:INFO}
+    pe.edu.vallegrande.vgmsnotifications: ${LOG_NOTIFICATIONS_LEVEL:INFO}
+    org.springframework.security: ${LOG_SECURITY_LEVEL:INFO}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,env,configprops
+
+spring.security.oauth2.resourceserver.jwt.issuer-uri: ${JWT_ISSUER_URI:http://localhost:8080/realms/edunova}
+spring.security.oauth2.resourceserver.jwt.jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8080/realms/edunova/protocol/openid-connect/certs}
+spring.security.oauth2.resourceserver.jwt.audience: ${JWT_AUDIENCE:edunova-services}

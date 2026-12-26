@@ -1,0 +1,15 @@
+.git/
+.gitignore
+.env
+.env.*
+.env.example
+.vscode/
+.idea/
+*.md
+docker-compose.yml
+VG_MS_NOTIFICATIONS_POSTMAN.json
+target/
+.m2/
+ci/
+docs/
+src/test/

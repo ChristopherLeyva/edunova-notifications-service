@@ -1,0 +1,2290 @@
+{
+  "info": {
+    "name": "EduNova · Notificaciones",
+    "description": "Recorrido completo de vg-ms-notifications en el servidor de despliegue, en orden: 00 → 04.\n\n1. En las carpetas **02 Director** y **04 Docente**: Authorization → Get New Access Token (inicio de sesión institucional en el navegador; la colección no guarda contraseñas).\n2. Ejecuta la colección con el Runner. Los ids se guardan solos (solicitud, aviso, chat, token móvil).\n3. `parent_dni` / `parent_phone` son de un apoderado de prueba del padrón.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base",
+      "value": "https://api.edunova.example.com"
+    },
+    {
+      "key": "api",
+      "value": "{{base}}/api/v1"
+    },
+    {
+      "key": "kc",
+      "value": "https://auth.edunova.example.com/realms/edunova"
+    },
+    {
+      "key": "client_id",
+      "value": "edunova-web"
+    },
+    {
+      "key": "redirect_uri",
+      "value": "https://oauth.pstmn.io/v1/callback"
+    },
+    {
+      "key": "tenant_id",
+      "value": "10000000-0000-0000-0000-000000000001"
+    },
+    {
+      "key": "parent_dni",
+      "value": "00000000"
+    },
+    {
+      "key": "parent_phone",
+      "value": "900000000"
+    },
+    {
+      "key": "device_id",
+      "value": ""
+    },
+    {
+      "key": "access_request_id",
+      "value": ""
+    },
+    {
+      "key": "request_proof",
+      "value": ""
+    },
+    {
+      "key": "director_id",
+      "value": ""
+    },
+    {
+      "key": "teacher_id",
+      "value": ""
+    },
+    {
+      "key": "parent_id",
+      "value": ""
+    },
+    {
+      "key": "notification_id",
+      "value": ""
+    },
+    {
+      "key": "conversation_id",
+      "value": ""
+    },
+    {
+      "key": "message_id",
+      "value": ""
+    },
+    {
+      "key": "justification_id",
+      "value": ""
+    },
+    {
+      "key": "attendance_id",
+      "value": ""
+    },
+    {
+      "key": "mobile_token",
+      "value": ""
+    },
+    {
+      "key": "mobile_refresh",
+      "value": ""
+    },
+    {
+      "key": "old_refresh",
+      "value": ""
+    },
+    {
+      "key": "session_id",
+      "value": ""
+    },
+    {
+      "key": "mobile_device_id",
+      "value": ""
+    },
+    {
+      "key": "start_date",
+      "value": ""
+    },
+    {
+      "key": "end_date",
+      "value": ""
+    }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('Responde en menos de 5 s', () => pm.expect(pm.response.responseTime).to.be.below(5000));"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "00 Inicio",
+      "item": [
+        {
+          "name": "Gateway activo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base}}/actuator/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 o 404', () => pm.expect([200, 404]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sin token: bandeja",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{api}}/notifications/inbox/users/{{tenant_id}}",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 401', () => pm.expect([401]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sin token: enviar",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{api}}/notifications/deliveries",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 401', () => pm.expect([401]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sin token: historial",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{api}}/notifications/history",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 401', () => pm.expect([401]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Comprueba que el servidor responde y que todo lo protegido exige sesión."
+    },
+    {
+      "name": "01 App · Solicitud",
+      "item": [
+        {
+          "name": "Solicitar acceso",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{api}}/mobile/auth/access-requests",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dni\": \"{{parent_dni}}\",\n  \"phoneNumber\": \"{{parent_phone}}\",\n  \"deviceName\": \"Postman\",\n  \"deviceId\": \"{{device_id}}\",\n  \"platform\": \"android\"\n}"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('device_id')) pm.collectionVariables.set('device_id', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.expect([201]).to.include(pm.response.code));",
+                  "const body = pm.response.json(); const data = body && body.data !== undefined ? body.data : body;",
+                  "if (data.requestId) pm.collectionVariables.set('access_request_id', data.requestId);",
+                  "const body = pm.response.json(); const data = body && body.data !== undefined ? body.data : body;",
+                  "if (data.requestProof) pm.collectionVariables.set('request_proof', data.requestProof);",
+                  "pm.test('Queda pendiente', () => pm.expect(data.status).to.eql('PENDING'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Estado: pendiente",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Mobile-Access-Proof",
+                "value": "{{request_proof}}"
+              }
+            ],
+            "url": "{{api}}/mobile/auth/access-requests/{{access_request_id}}/status",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const body = pm.response.json(); const data = body && body.data !== undefined ? body.data : body;",
+                  "pm.test('Pendiente', () => pm.expect(data.status).to.eql('PENDING'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Datos no registrados",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{api}}/mobile/auth/access-requests",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dni\": \"99999990\",\n  \"phoneNumber\": \"900000009\",\n  \"deviceName\": \"Postman\",\n  \"deviceId\": \"{{$guid}}\",\n  \"platform\": \"android\"\n}"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 401', () => pm.expect([401]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "El apoderado pide acceso desde el celular con su DNI y celular registrados."
+    },
+    {
+      "name": "02 Director",
+      "item": [
+        {
+          "name": "Mi perfil",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{api}}/users/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const body = pm.response.json(); const data = body && body.data !== undefined ? body.data : body;",
+                  "if (data.id) pm.collectionVariables.set('director_id', data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Padres (login móvil)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{api}}/users/parents"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const body = pm.response.json(); const data = body && body.data !== undefined ? body.data : body;",
+                  "const rows = data.map(p => ({ nombre: `${p.firstName || ''} ${p.lastName || ''}`.trim(), dni: p.documentNumber || '—',",
+                  "  celular: p.phone || '—', activo: p.active, educom: !!(p.active && p.documentNumber && p.phone) }));",
+                  "console.table(rows);",
+                  "pm.visualizer.set(`<style>table{border-collapse:collapse;font:13px sans-serif}td,th{border:1px solid #ccc;padding:4px 8px}</style>",
+                  "<table><tr><th>Nombre</th><th>DNI</th><th>Celular</th><th>Activo</th><th>Puede entrar a Educom</th></tr>",
+                  "{{#each rows}}<tr><td>{{nombre}}</td><td>{{dni}}</td><td>{{celular}}</td><td>{{activo}}</td><td>{{#if educom}}Sí{{else}}No{{/if}}</td></tr>{{/each}}</table>`, { rows });",
+                  "pm.test('Hay apoderados con DNI y celular', () => pm.expect(rows.some(r => r.educom)).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Acceso móvil",
+          "item": [
+            {
+              "name": "Solicitudes pendientes",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{api}}/notifications/access-requests?status=PENDING"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));",
+                      "const body = pm.response.json(); const data = body && body.data !== undefined ? body.data : body;",
+                      "pm.test('Incluye la solicitud', () => pm.expect(data.map(r => r.id)).to.include(pm.collectionVariables.get('access_request_id')));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Aprobar solicitud",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{api}}/notifications/access-requests/{{access_request_id}}/approve"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 201', () => pm.expect([201]).to.include(pm.response.code));",
+                      "const body = pm.response.json(); const data = body && body.data !== undefined ? body.data : body;",
+                      "if (data.userId) pm.collectionVariables.set('parent_id', data.userId);",
+                      "const body = pm.response.json(); const data = body && body.data !== undefined ? body.data : body;",
+                      "pm.test('Aprobada', () => pm.expect(data.status).to.eql('APPROVED'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Aprobar otra vez",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{api}}/notifications/access-requests/{{access_request_id}}/approve"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 409', () => pm.expect([409]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Solicitud inexistente",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{api}}/notifications/access-requests/{{$guid}}/reject"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 404', () => pm.expect([404]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Procesadas",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{api}}/notifications/access-requests?status=APPROVED&limit=10"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Envíos",
+          "item": [
+            {
+              "name": "Enviar aviso",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Tenant-Id",
+                    "value": "{{tenant_id}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{api}}/notifications/deliveries",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"destinatarioId\": \"{{parent_id}}\",\n  \"tipo\": \"general\",\n  \"titulo\": \"Prueba Postman\",\n  \"mensaje\": \"Aviso de prueba desde la colección de pruebas.\",\n  \"canal\": \"ambos\",\n  \"prioridad\": \"normal\",\n  \"senderUserId\": \"{{director_id}}\",\n  \"idempotencyKey\": \"{{$guid}}\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 201', () => pm.expect([201]).to.include(pm.response.code));",
+                      "const body = pm.response.json(); const data = body && body.data !== undefined ? body.data : body;",
+                      "if (data.notificationId) pm.collectionVariables.set('notification_id', data.notificationId);",
+                      "const body = pm.response.json(); const data = body && body.data !== undefined ? body.data : body;",
+                      "pm.test('Enviado', () => pm.expect(data.status).to.eql('SENT'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Destinatarios (todos)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Tenant-Id",
+                    "value": "{{tenant_id}}"
+                  }
+                ],
+                "url": "{{api}}/notifications/broadcasts/recipients?segmentType=all"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Comunicado",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Tenant-Id",
+                    "value": "{{tenant_id}}"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{$guid}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{api}}/notifications/broadcasts",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"destinatariosIds\": [\n    \"{{parent_id}}\"\n  ],\n  \"tipo\": \"general\",\n  \"titulo\": \"Comunicado Postman\",\n  \"mensaje\": \"Comunicado de prueba.\",\n  \"prioridad\": \"normal\",\n  \"senderUserId\": \"{{director_id}}\",\n  \"segmentType\": \"CUSTOM\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200 o 201', () => pm.expect([200, 201]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Comunicado inválido",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Tenant-Id",
+                    "value": "{{tenant_id}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{api}}/notifications/broadcasts",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"destinatariosIds\": [\n    \"{{parent_id}}\"\n  ],\n  \"tipo\": \"general\",\n  \"mensaje\": \" \",\n  \"prioridad\": \"alta\",\n  \"senderUserId\": \"{{director_id}}\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 400 o 422', () => pm.expect([400, 422]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Historial y bandeja",
+          "item": [
+            {
+              "name": "Historial de la sede",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{api}}/notifications/history?page=0&size=20"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Mi historial",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{api}}/notifications/history/users/{{director_id}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Mi bandeja",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{api}}/notifications/inbox/users/{{director_id}}?limit=20&offset=0"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Contador",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{api}}/notifications/inbox/users/{{director_id}}/count"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Marcar todo leído",
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": "{{api}}/notifications/inbox/read-all?userId={{director_id}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200 o 204', () => pm.expect([200, 204]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Límite fuera de rango",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{api}}/notifications/inbox/users/{{director_id}}?limit=101"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 400 o 422', () => pm.expect([400, 422]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Panel",
+          "item": [
+            {
+              "name": "Métricas",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{api}}/notifications/dashboard"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Interacción",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{api}}/notifications/dashboard/engagement?period=week"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Tendencias",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{api}}/notifications/dashboard/trends?period=week"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Eventos",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{api}}/notifications/events?limit=20"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Publicar evento (usuario)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{api}}/notifications/events",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"eventType\": \"ABSENCE\",\n  \"sourceService\": \"attendance\",\n  \"payload\": {}\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 403', () => pm.expect([403]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Confirmaciones del aviso",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{api}}/notifications/acknowledgments/{{notification_id}}/stats"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Respuestas del aviso",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{api}}/notifications/acknowledgments/{{notification_id}}/responses"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Conversaciones",
+          "item": [
+            {
+              "name": "Sede",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Tenant-Id",
+                    "value": "{{tenant_id}}"
+                  }
+                ],
+                "url": "{{api}}/notifications/conversations/institution"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Mi perfil de chat",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Tenant-Id",
+                    "value": "{{tenant_id}}"
+                  }
+                ],
+                "url": "{{api}}/notifications/conversations/profile"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Participantes",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{api}}/notifications/conversations/participants?institutionId={{tenant_id}}&q=&limit=20"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Crear (o ya existe)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Tenant-Id",
+                    "value": "{{tenant_id}}"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "{{$guid}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{api}}/notifications/conversations",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Chat Postman\",\n  \"type\": \"direct\",\n  \"createdBy\": \"{{director_id}}\",\n  \"participants\": [\n    \"{{parent_id}}\"\n  ]\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200 o 201 o 409', () => pm.expect([200, 201, 409]).to.include(pm.response.code));",
+                      "if (pm.response.code !== 409) { const body = pm.response.json(); const data = body && body.data !== undefined ? body.data : body; pm.collectionVariables.set('conversation_id', data.id); }"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Listar",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{api}}/notifications/conversations?userId={{director_id}}&deleted=false&limit=20"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));",
+                      "const body = pm.response.json(); const data = body && body.data !== undefined ? body.data : body;",
+                      "const chat = data.find(c => (c.participants || []).includes(pm.collectionVariables.get('parent_id')));",
+                      "if (chat) pm.collectionVariables.set('conversation_id', chat.id);",
+                      "pm.test('Existe el chat con el apoderado', () => pm.expect(chat).to.exist);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Ver",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{api}}/notifications/conversations/{{conversation_id}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Contexto",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{api}}/notifications/conversations/{{conversation_id}}/context?institutionId={{tenant_id}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200 o 502', () => pm.expect([200, 502]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Mensaje vacío",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Tenant-Id",
+                    "value": "{{tenant_id}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{api}}/notifications/conversations/{{conversation_id}}/messages",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"senderUserId\": \"{{director_id}}\",\n  \"body\": \" \"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 400 o 422', () => pm.expect([400, 422]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Escribir",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Tenant-Id",
+                    "value": "{{tenant_id}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{api}}/notifications/conversations/{{conversation_id}}/messages",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"senderUserId\": \"{{director_id}}\",\n  \"body\": \"Hola, mensaje desde Postman.\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200 o 201', () => pm.expect([200, 201]).to.include(pm.response.code));",
+                      "const body = pm.response.json(); const data = body && body.data !== undefined ? body.data : body;",
+                      "if (data.id) pm.collectionVariables.set('message_id', data.id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Mensajes",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{api}}/notifications/conversations/{{conversation_id}}/messages?deleted=false"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Editar mensaje",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{api}}/notifications/conversations/{{conversation_id}}/messages/{{message_id}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"body\": \"Mensaje editado.\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Papelera mensaje",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{api}}/notifications/conversations/{{conversation_id}}/messages/{{message_id}}/trash"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200 o 204', () => pm.expect([200, 204]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Restaurar mensaje",
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": "{{api}}/notifications/conversations/{{conversation_id}}/messages/{{message_id}}/restore"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200 o 204', () => pm.expect([200, 204]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Marcar leída",
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": "{{api}}/notifications/conversations/{{conversation_id}}/read?userId={{director_id}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200 o 204', () => pm.expect([200, 204]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Fijar",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{api}}/notifications/conversations/{{conversation_id}}/pin",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pinned\": true\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200 o 204', () => pm.expect([200, 204]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Renombrar",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{api}}/notifications/conversations/{{conversation_id}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Chat Postman (renombrado)\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Papelera",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{api}}/notifications/conversations/{{conversation_id}}/trash"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200 o 204', () => pm.expect([200, 204]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Restaurar",
+              "request": {
+                "method": "PUT",
+                "header": [],
+                "url": "{{api}}/notifications/conversations/{{conversation_id}}/restore"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200 o 204', () => pm.expect([200, 204]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Inexistente",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{api}}/notifications/conversations/{{$guid}}/messages"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 404', () => pm.expect([404]).to.include(pm.response.code));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Justificaciones",
+          "item": [
+            {
+              "name": "Pendientes",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{api}}/mobile/justifications/pending?limit=20"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));",
+                      "const body = pm.response.json(); const data = body && body.data !== undefined ? body.data : body;",
+                      "if (data.length) pm.collectionVariables.set('justification_id', data[0].id);"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "auth": {
+        "type": "oauth2",
+        "oauth2": [
+          {
+            "key": "tokenName",
+            "value": "director",
+            "type": "string"
+          },
+          {
+            "key": "grant_type",
+            "value": "authorization_code_with_pkce",
+            "type": "string"
+          },
+          {
+            "key": "authUrl",
+            "value": "{{kc}}/protocol/openid-connect/auth",
+            "type": "string"
+          },
+          {
+            "key": "accessTokenUrl",
+            "value": "{{kc}}/protocol/openid-connect/token",
+            "type": "string"
+          },
+          {
+            "key": "clientId",
+            "value": "{{client_id}}",
+            "type": "string"
+          },
+          {
+            "key": "redirect_uri",
+            "value": "{{redirect_uri}}",
+            "type": "string"
+          },
+          {
+            "key": "scope",
+            "value": "openid profile email",
+            "type": "string"
+          },
+          {
+            "key": "challengeAlgorithm",
+            "value": "S256",
+            "type": "string"
+          },
+          {
+            "key": "addTokenTo",
+            "value": "header",
+            "type": "string"
+          },
+          {
+            "key": "client_authentication",
+            "value": "body",
+            "type": "string"
+          }
+        ]
+      },
+      "description": "Inicia sesión una vez con la cuenta de dirección (Get New Access Token)."
+    },
+    {
+      "name": "03 App · Uso",
+      "item": [
+        {
+          "name": "Estado: aprobado",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Mobile-Access-Proof",
+                "value": "{{request_proof}}"
+              }
+            ],
+            "url": "{{api}}/mobile/auth/access-requests/{{access_request_id}}/status",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const body = pm.response.json(); const data = body && body.data !== undefined ? body.data : body;",
+                  "pm.test('Aprobada', () => pm.expect(data.status).to.eql('APPROVED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ingresar",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Mobile-Access-Proof",
+                "value": "{{request_proof}}"
+              }
+            ],
+            "url": "{{api}}/mobile/auth/access-requests/{{access_request_id}}/enter",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 o 201', () => pm.expect([200, 201]).to.include(pm.response.code));",
+                  "const body = pm.response.json(); const data = body && body.data !== undefined ? body.data : body;",
+                  "if (data.accessToken) pm.collectionVariables.set('mobile_token', data.accessToken);",
+                  "const body = pm.response.json(); const data = body && body.data !== undefined ? body.data : body;",
+                  "if (data.refreshToken) pm.collectionVariables.set('mobile_refresh', data.refreshToken);",
+                  "const sub = JSON.parse(atob(data.accessToken.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).sub;",
+                  "pm.collectionVariables.set('parent_id', sub);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ingresar otra vez",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Mobile-Access-Proof",
+                "value": "{{request_proof}}"
+              }
+            ],
+            "url": "{{api}}/mobile/auth/access-requests/{{access_request_id}}/enter",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 401', () => pm.expect([401]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mi bandeja",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{api}}/notifications/inbox/users/{{parent_id}}?limit=20&offset=0"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const body = pm.response.json(); const data = body && body.data !== undefined ? body.data : body;",
+                  "pm.test('Recibió el aviso', () => pm.expect(data.map(n => n.id)).to.include(pm.collectionVariables.get('notification_id')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Contador",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{api}}/notifications/inbox/users/{{parent_id}}/count"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Leer aviso",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{api}}/notifications/inbox/{{notification_id}}/read?userId={{parent_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const body = pm.response.json(); const data = body && body.data !== undefined ? body.data : body;",
+                  "pm.test('Queda leído', () => pm.expect(data.isRead).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirmar aviso",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{api}}/notifications/acknowledgments/{{notification_id}}/confirm",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{parent_id}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 o 201 o 204', () => pm.expect([200, 201, 204]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Responder tras confirmar",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{api}}/notifications/acknowledgments/{{notification_id}}/respond",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{parent_id}}\",\n  \"responseType\": \"question\",\n  \"responseText\": \"Recibido\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 409', () => pm.expect([409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Respuesta muy larga",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{api}}/notifications/acknowledgments/{{notification_id}}/respond",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{parent_id}}\",\n  \"responseType\": \"question\",\n  \"responseText\": \"Este texto supera veinte caracteres\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400 o 422', () => pm.expect([400, 422]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "¿Confirmado?",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{api}}/notifications/acknowledgments/{{notification_id}}/check?userId={{parent_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bandeja ajena",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{api}}/notifications/inbox/users/{{director_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.expect([403]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mis chats",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{api}}/notifications/conversations?userId={{parent_id}}&deleted=false"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Responder chat",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{api}}/notifications/conversations/{{conversation_id}}/messages",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"senderUserId\": \"{{parent_id}}\",\n  \"body\": \"Respuesta del apoderado desde Postman.\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 o 201', () => pm.expect([200, 201]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Fijar (no permitido)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{api}}/notifications/conversations/{{conversation_id}}/pin",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pinned\": true\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.expect([403]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Asistencia de mis hijos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{api}}/mobile/attendances/summary?startDate={{start_date}}&endDate={{end_date}}"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const end = new Date(); const start = new Date(end.getTime() - 30 * 86400000);",
+                  "pm.collectionVariables.set('end_date', end.toISOString().slice(0, 10));",
+                  "pm.collectionVariables.set('start_date', start.toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 o 502', () => pm.expect([200, 502]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Faltas justificables",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{api}}/mobile/justifications/absences"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 o 502', () => pm.expect([200, 502]).to.include(pm.response.code));",
+                  "if (pm.response.code === 200) { const body = pm.response.json(); const data = body && body.data !== undefined ? body.data : body; if (data.length) pm.collectionVariables.set('attendance_id', data[0].attendanceId || data[0].id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mis justificaciones",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{api}}/mobile/justifications/my?limit=20"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 o 502', () => pm.expect([200, 502]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sesiones",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{api}}/mobile/sessions"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const body = pm.response.json(); const data = body && body.data !== undefined ? body.data : body;",
+                  "if (data.length) pm.collectionVariables.set('session_id', data[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dispositivos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{api}}/mobile/devices"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const body = pm.response.json(); const data = body && body.data !== undefined ? body.data : body;",
+                  "const mine = data.find(d => d.deviceId === pm.collectionVariables.get('device_id'));",
+                  "pm.test('Incluye este dispositivo', () => pm.expect(mine).to.exist);",
+                  "if (mine) pm.collectionVariables.set('mobile_device_id', mine.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Renombrar dispositivo",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{api}}/mobile/devices/{{mobile_device_id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"deviceName\": \"Postman (renombrado)\",\n  \"trusted\": true\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Renovar token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{api}}/mobile/auth/refresh",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{mobile_refresh}}\"\n}"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('old_refresh', pm.collectionVariables.get('mobile_refresh'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const body = pm.response.json(); const data = body && body.data !== undefined ? body.data : body;",
+                  "if (data.accessToken) pm.collectionVariables.set('mobile_token', data.accessToken);",
+                  "const body = pm.response.json(); const data = body && body.data !== undefined ? body.data : body;",
+                  "if (data.refreshToken) pm.collectionVariables.set('mobile_refresh', data.refreshToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reusar refresh viejo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{api}}/mobile/auth/refresh",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{old_refresh}}\"\n}"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 401', () => pm.expect([401]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cerrar sesión",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{api}}/mobile/auth/logout"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 o 204', () => pm.expect([200, 204]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Token tras cerrar sesión",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{api}}/mobile/sessions"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 401', () => pm.expect([401]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{mobile_token}}",
+            "type": "string"
+          }
+        ]
+      },
+      "description": "Con la solicitud aprobada, el apoderado entra y usa la app (token móvil automático)."
+    },
+    {
+      "name": "04 Docente",
+      "item": [
+        {
+          "name": "Mi perfil",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{api}}/users/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));",
+                  "const body = pm.response.json(); const data = body && body.data !== undefined ? body.data : body;",
+                  "if (data.id) pm.collectionVariables.set('teacher_id', data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Enviar aviso",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Tenant-Id",
+                "value": "{{tenant_id}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{api}}/notifications/deliveries",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"destinatarioId\": \"{{parent_id}}\",\n  \"tipo\": \"general\",\n  \"titulo\": \"Aviso del docente\",\n  \"mensaje\": \"Aviso de prueba del docente.\",\n  \"canal\": \"web\",\n  \"prioridad\": \"normal\",\n  \"senderUserId\": \"{{teacher_id}}\",\n  \"idempotencyKey\": \"{{$guid}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201', () => pm.expect([201]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Comunicado a apoderado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Tenant-Id",
+                "value": "{{tenant_id}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{api}}/notifications/broadcasts",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"destinatariosIds\": [\n    \"{{parent_id}}\"\n  ],\n  \"tipo\": \"general\",\n  \"titulo\": \"Comunicado docente\",\n  \"mensaje\": \"Comunicado de prueba del docente.\",\n  \"prioridad\": \"normal\",\n  \"senderUserId\": \"{{teacher_id}}\",\n  \"segmentType\": \"CUSTOM\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 o 201 o 403', () => pm.expect([200, 201, 403]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Comunicado a personal",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Tenant-Id",
+                "value": "{{tenant_id}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{api}}/notifications/broadcasts",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"destinatariosIds\": [\n    \"{{director_id}}\"\n  ],\n  \"tipo\": \"general\",\n  \"titulo\": \"No permitido\",\n  \"mensaje\": \"El docente no puede escribir a personal.\",\n  \"prioridad\": \"normal\",\n  \"senderUserId\": \"{{teacher_id}}\",\n  \"segmentType\": \"CUSTOM\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.expect([403]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Aprobar acceso",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{api}}/notifications/access-requests"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.expect([403]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Historial de la sede",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{api}}/notifications/history"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 403', () => pm.expect([403]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mi bandeja",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{api}}/notifications/inbox/users/{{teacher_id}}?limit=20"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200', () => pm.expect([200]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "auth": {
+        "type": "oauth2",
+        "oauth2": [
+          {
+            "key": "tokenName",
+            "value": "docente",
+            "type": "string"
+          },
+          {
+            "key": "grant_type",
+            "value": "authorization_code_with_pkce",
+            "type": "string"
+          },
+          {
+            "key": "authUrl",
+            "value": "{{kc}}/protocol/openid-connect/auth",
+            "type": "string"
+          },
+          {
+            "key": "accessTokenUrl",
+            "value": "{{kc}}/protocol/openid-connect/token",
+            "type": "string"
+          },
+          {
+            "key": "clientId",
+            "value": "{{client_id}}",
+            "type": "string"
+          },
+          {
+            "key": "redirect_uri",
+            "value": "{{redirect_uri}}",
+            "type": "string"
+          },
+          {
+            "key": "scope",
+            "value": "openid profile email",
+            "type": "string"
+          },
+          {
+            "key": "challengeAlgorithm",
+            "value": "S256",
+            "type": "string"
+          },
+          {
+            "key": "addTokenTo",
+            "value": "header",
+            "type": "string"
+          },
+          {
+            "key": "client_authentication",
+            "value": "body",
+            "type": "string"
+          }
+        ]
+      },
+      "description": "Inicia sesión con la cuenta docente (Get New Access Token)."
+    }
+  ]
+}

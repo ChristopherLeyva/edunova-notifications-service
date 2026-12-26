@@ -1,0 +1,6 @@
+{
+  "repository": "https://gitlab.com/vallegrande/as241s5_prs5/vg-ms-gateway",
+  "commit": "2e1c9226781e1e1aae7e879b2911ce89001e4297",
+  "source": "src/main/resources/application.yml",
+  "excerpt_sha256": "d9b846c5765c70fae1e9e58c7946ae9693c9c2bcc982063569ece7a00a4e0960"
+}

@@ -1,0 +1,155 @@
+# Configuración COMÚN (notifications) — sin secretos reales.
+#
+# Perfiles: se activa con SPRING_PROFILES_ACTIVE=dev|prod (ver README).
+#   - application-dev.yml  → desarrollo local, valores relajados y secretos de prueba
+#   - application-prod.yml → producción: TODOS los secretos por variable de entorno
+#
+# Regla del proyecto: ningún secreto de producción vive en el repositorio. Si falta
+# una variable en prod, el servicio NO arranca (fallar pronto es mejor que fallar
+# en la primera notificación).
+
+server:
+  port: ${SERVER_PORT:5088}
+
+# Secreto interno compartido con gateway y microservicios. Desarrollo lo declara
+# en su perfil; producción lo exige en application-prod.yml.
+internal-secret: ${INTERNAL_SECRET:}
+
+spring:
+  application:
+    name: ${SPRING_APP_NAME:vg-ms-notifications}
+
+  r2dbc:
+    url: ${SPRING_R2DBC_URL:}
+    username: ${SPRING_R2DBC_USERNAME:}
+    password: ${SPRING_R2DBC_PASSWORD:}
+    pool:
+      enabled: ${SPRING_R2DBC_POOL_ENABLED:true}
+      max-idle-time: ${SPRING_R2DBC_POOL_MAX_IDLE_TIME:1m}
+      max-life-time: ${SPRING_R2DBC_POOL_MAX_LIFE_TIME:5m}
+      validation-query: ${SPRING_R2DBC_POOL_VALIDATION_QUERY:SELECT 1}
+      initial-size: ${SPRING_R2DBC_POOL_INITIAL_SIZE:1}
+      max-size: ${SPRING_R2DBC_POOL_MAX_SIZE:10}
+
+  sql:
+    init:
+      # Fijo: crea mobile_access_requests en cada arranque.
+      # No usar env SQL_INIT_MODE (si la plataforma de despliegue lo define en never, el alta falla).
+      mode: always
+      schema-locations: classpath:database/schema.sql
+      # Conserva los bloques DO y la transacción del único esquema oficial.
+      separator: "${SPRING_SQL_INIT_SEPARATOR:^^^ END OF SCRIPT ^^^}"
+
+  codec:
+    max-in-memory-size: ${SPRING_CODEC_MAX_IN_MEMORY_SIZE:10MB}
+
+jwt:
+  # Firma de los tokens del celular (acceso de padres). Sin default a propósito:
+  # dev y prod declaran el suyo (ver cada perfil).
+  mobile-secret: ${JWT_MOBILE_SECRET:}
+
+spring.security.oauth2.resourceserver.jwt.issuer-uri: ${JWT_ISSUER_URI:}
+spring.security.oauth2.resourceserver.jwt.audience: ${JWT_AUDIENCE:}
+spring.security.oauth2.resourceserver.jwt.jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:}
+
+mobile:
+  auth:
+    access-token-exp-ms: ${MOBILE_ACCESS_TOKEN_EXP_MS:3600000}
+    refresh-token-exp-hours: ${MOBILE_REFRESH_TOKEN_EXP_HOURS:720}
+    access-exp-minutes: ${MOBILE_ACCESS_EXP_MINUTES:5}
+  # Demostración (Open Day): DNI y celular de un apoderado registrado. Vacío = desactivado.
+  demo:
+    national-id: ${MOBILE_DEMO_NATIONAL_ID:}
+    phone: ${MOBILE_DEMO_PHONE:}
+
+services:
+  user-url: ${SERVICES_USER_URL:http://vg-ms-user:5082}
+  enrollment-url: ${SERVICES_ENROLLMENT_URL:http://vg-ms-enrollment:5087}
+  attendance-url: ${SERVICES_ATTENDANCE_URL:http://vg-ms-attendance:5085}
+  institution-url: ${SERVICES_INSTITUTION_URL:http://vg-ms-institution:5096}
+  academic-url: ${SERVICES_ACADEMIC_URL:http://vg-ms-academic:5089}
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+    instances:
+      user-service:
+        base-config: default
+        ignore-exceptions:
+          - pe.edu.vallegrande.vgmsnotifications.domain.exception.DependencyFailureException
+          - pe.edu.vallegrande.vgmsnotifications.domain.exception.AccessRequestException
+      enrollment-service:
+        base-config: default
+  retry:
+    configs:
+      default:
+        max-attempts: 3
+        wait-duration: 1s
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2.0
+    instances:
+      user-service:
+        base-config: default
+        ignore-exceptions:
+          - pe.edu.vallegrande.vgmsnotifications.domain.exception.DependencyFailureException
+          - pe.edu.vallegrande.vgmsnotifications.domain.exception.AccessRequestException
+      enrollment-service:
+        base-config: default
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 5s
+    instances:
+      user-service:
+        base-config: default
+      enrollment-service:
+        base-config: default
+
+logging:
+  level:
+    org.springframework.r2dbc: ${LOG_R2DBC_LEVEL:INFO}
+    pe.edu.vallegrande.vgmsnotifications: ${LOG_NOTIFICATIONS_LEVEL:INFO}
+    org.springframework.security: ${LOG_SECURITY_LEVEL:INFO}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,prometheus
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    export:
+      prometheus:
+        enabled: ${MANAGEMENT_PROMETHEUS_ENABLED:true}
+
+security:
+  service-token-uri: ${NOTIFICATIONS_SERVICE_TOKEN_URI:}
+  service-clients:
+    parent-bootstrap:
+      client-id: ${NOTIFICATIONS_BOOTSTRAP_CLIENT_ID:}
+      client-secret: ${NOTIFICATIONS_BOOTSTRAP_CLIENT_SECRET:}
+      scope: notifications.parent.bootstrap
+    user:
+      client-id: ${NOTIFICATIONS_USER_CLIENT_ID:}
+      client-secret: ${NOTIFICATIONS_USER_CLIENT_SECRET:}
+      scope: notifications.user.read
+    enrollment:
+      client-id: ${NOTIFICATIONS_ENROLLMENT_CLIENT_ID:}
+      client-secret: ${NOTIFICATIONS_ENROLLMENT_CLIENT_SECRET:}
+      scope: notifications.enrollment.read
+    institution:
+      client-id: ${NOTIFICATIONS_INSTITUTION_CLIENT_ID:}
+      client-secret: ${NOTIFICATIONS_INSTITUTION_CLIENT_SECRET:}
+      scope: notifications.institution.read
+  event-publishers:
+    attendance: ${EVENT_PUBLISHER_ATTENDANCE:}
+    grading: ${EVENT_PUBLISHER_GRADING:}
+    evaluation: ${EVENT_PUBLISHER_EVALUATION:}
